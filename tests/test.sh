@@ -4,7 +4,7 @@
 # REQ-trust-action-001, REQ-trust-action-002, REQ-trust-action-003,
 # REQ-trust-action-004, REQ-trust-action-006,
 # REQ-trust-action-007, REQ-trust-action-008, REQ-trust-action-009,
-# REQ-trust-action-010, REQ-trust-action-011;
+# REQ-trust-action-010, REQ-trust-action-011, REQ-trust-action-012;
 # REQ-trust-plugin-001, REQ-trust-plugin-002, REQ-trust-plugin-003,
 # REQ-trust-plugin-004, REQ-trust-plugin-005, REQ-trust-plugin-006,
 # REQ-trust-plugin-007;
@@ -57,6 +57,8 @@ grep -q '^  specsync-version:' "$ROOT/action.yml" || fail "action is missing spe
 grep -q '^  specsync-download-base-url:' "$ROOT/action.yml" || fail "action is missing SpecSync mirror input"
 grep -Fq 'version: ${{ steps.config.outputs.specsync_version }}' "$ROOT/action.yml" || fail "nested SpecSync version bypasses validated output"
 grep -Fq 'download-base-url: ${{ steps.config.outputs.specsync_download_base_url }}' "$ROOT/action.yml" || fail "nested SpecSync mirror bypasses validated output"
+grep -Fq 'uses: CorvidLabs/augur@b04e839fd3e9f884626ac18bbeb1e6d9c793c17c' "$ROOT/action.yml" || fail "Augur nested-prebuilt pin missing"
+grep -Fq 'uses: CorvidLabs/attest@2182cae4fb9f2be8f16062f753c14d6c42a2b044' "$ROOT/action.yml" || fail "Attest nested-prebuilt pin missing"
 python3 - "$ROOT/action.yml" <<'PY'
 from pathlib import Path
 import sys
@@ -98,8 +100,8 @@ outside = temporary / "outside"
 mirror.mkdir(parents=True)
 spaced_mirror.mkdir()
 outside.mkdir()
-version, base = trust_cli.resolve_specsync_inputs("6.0.0-rc.12", "", "")
-if (version, base) != ("6.0.0-rc.12", ""):
+version, base = trust_cli.resolve_specsync_inputs("6.0.0", "", "")
+if (version, base) != ("6.0.0", ""):
     raise AssertionError("released defaults changed")
 version, base = trust_cli.resolve_specsync_inputs("5.2.0", "", "")
 if (version, base) != ("5.2.0", ""):
@@ -825,6 +827,70 @@ if GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$event" \
   fail "pull request weakened the committed provenance policy contents"
 fi
 cp "$TMP/event-attest.json" "$event_repo/.attest.json"
+
+# REQ-trust-policy-008 and REQ-trust-action-013: the only policy-byte exception.
+python3 - "$ROOT/scripts/trust_cli.py" <<'PYTEST'
+import json
+import runpy
+import sys
+
+migration = runpy.run_path(sys.argv[1])["equivalent_legacy_attest_migration"]
+legacy = {"require": {"attestation": True, "reviewer": True, "testsPassed": True}}
+supported = {"requireAttestation": True, "requireTestsPassed": True,
+             "allowedReviewers": ["agent:", "human:"]}
+before = json.dumps(legacy)
+after = json.dumps(supported)
+assert migration(before, after)
+assert migration(json.dumps(legacy, indent=2), json.dumps(supported, sort_keys=True))
+assert not migration(after, before)
+assert not migration(after, json.dumps({**supported, "requireAttestation": False}))
+for field in legacy["require"]:
+    for value in (False, 1, "true", None):
+        changed = {"require": {**legacy["require"], field: value}}
+        assert not migration(json.dumps(changed), after), changed
+    missing = {"require": {k: v for k, v in legacy["require"].items() if k != field}}
+    assert not migration(json.dumps(missing), after)
+for field in supported:
+    missing = {k: v for k, v in supported.items() if k != field}
+    assert not migration(before, json.dumps(missing))
+for field in ("requireAttestation", "requireTestsPassed"):
+    for value in (False, 1, "true", None):
+        assert not migration(before, json.dumps({**supported, field: value}))
+for roles in ([], ["agent:"], ["human:"], ["agent:", "human:", "bot:"],
+              ["agent:", "agent:"], "agent:", None):
+    assert not migration(before, json.dumps({**supported, "allowedReviewers": roles}))
+for bad in ('{', 'null', '[]', 'true', '1', '{"unknown":true}',
+            '{"requireAttestation":false,"requireAttestation":true,'
+            '"requireTestsPassed":true,"allowedReviewers":["agent:","human:"]}'):
+    assert not migration(before, bad)
+    assert not migration(bad, after)
+assert not migration('{"require":{"attestation":false,"attestation":true,'
+                     '"reviewer":true,"testsPassed":true}}', after)
+assert not migration(json.dumps({**legacy, "extra": True}), after)
+assert not migration(before, json.dumps({**supported, "requireSignature": False}))
+assert not migration(json.dumps({"require": {**legacy["require"], "extra": True}}), after)
+print("exact legacy policy migration and adversarial cases passed")
+PYTEST
+
+migration_repo="$TMP/policy-migration"
+"$ROOT/tests/setup-action-fixture.sh" "$migration_repo"
+printf '%s\n' '{"require":{"attestation":true,"reviewer":true,"testsPassed":true}}' > "$migration_repo/.attest.json"
+git -C "$migration_repo" add .attest.json
+git -C "$migration_repo" commit -qm "legacy policy baseline"
+migration_base="$(git -C "$migration_repo" rev-parse HEAD)"
+printf '%s\n' '{"requireAttestation":true,"requireTestsPassed":true,"allowedReviewers":["agent:","human:"]}' > "$migration_repo/.attest.json"
+git -C "$migration_repo" add .attest.json
+git -C "$migration_repo" commit -qm "equivalent policy schema repair"
+migration_head="$(git -C "$migration_repo" rev-parse HEAD)"
+printf '{"pull_request":{"base":{"sha":"%s"},"head":{"sha":"%s"}}}\n' \
+  "$migration_base" "$migration_head" > "$event"
+GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$event" \
+  "$TRUST" action-resolve --working-directory "$migration_repo" >/dev/null
+printf '%s\n' '{"requireAttestation":false,"requireTestsPassed":true,"allowedReviewers":["agent:","human:"]}' > "$migration_repo/.attest.json"
+if GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$event" \
+  "$TRUST" action-resolve --working-directory "$migration_repo" >/dev/null 2>&1; then
+  fail "legacy schema repair allowed a weakened policy"
+fi
 
 : > "$outputs"
 printf '{"before":"%s","after":"%s"}\n' "$base" "$head" > "$event"

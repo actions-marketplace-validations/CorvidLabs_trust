@@ -1,5 +1,45 @@
 # Changelog
 
+## [v1.2.2] - 2026-09-20
+
+### Fixes
+
+- Pin Augur to the SHA that reports a failed prebuilt download instead of claiming Darwin/arm64 has no binary. Nested Trust still fetches `augur-macos-universal` / `augur-linux-x86_64` from CorvidLabs/augur (binary 1.0.0).
+
+## [v1.2.1] - 2026-09-20
+
+### Features
+
+- the hi habit, so intent gets written before the work (#42) (a4948da)
+
+### Fixes
+
+- pin Attest nested-prebuilt tip (Trust 1.2.1) (#43) (4f69715)
+- pin Augur tip that downloads from CorvidLabs/augur when nested (#40) (19976d9)
+
+### Other
+
+- Adopt hi: record what trust should be, as 143 criteria (#41) (4d5053b)
+
+## [v1.2.0] - 2026-09-09
+
+### Changes
+
+- pin SpecSync 6.0.0 as the Trust 1.2.0 contract toolchain (#38) (d2f6634)
+- pin SpecSync 6.0.0-rc.12 and version Trust 1.2.0-rc.4 (#35) (e027254)
+- pin SpecSync 6.0.0-rc.11 and version Trust 1.2.0-rc.3 (#34) (1ebcee1)
+- pin SpecSync 6.0.0-rc.9 and version Trust 1.2.0-rc.1 (#30) (e964e04)
+
+### Fixes
+
+- stop Dependabot re-raising the governed toolchain pins (#36) (0c0abb2)
+- pin one SpecSync for lifecycle and contract (#31) (e72a5a1)
+
+### Chores
+
+- archive accepted change records (#37) (e39c7e4)
+- bump plugin version to 1.2.0-rc.2 (#32) (fcebc62)
+
 ## [v1.1.2] - 2026-07-27
 
 ### Changes
@@ -49,6 +89,10 @@
 - Adopt Trust 1 and SpecSync 5 (#11) (2ede269)
 
 ## Unreleased
+
+### Fixed
+- Nested Augur install under Trust no longer inherits Trust as `ACTION_REPO` for release downloads (pins Augur tip that hardcodes `CorvidLabs/augur` + time-bounds assess).
+
 
 ### Added
 

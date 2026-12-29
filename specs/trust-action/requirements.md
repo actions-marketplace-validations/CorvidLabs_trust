@@ -75,7 +75,7 @@ The Trust action SHALL allow a governed self-hosting workflow to select a checks
 
 Acceptance Criteria
 
-- Defaults select SpecSync 6.0.0-rc.12. Any other exact SemVer version downloads from GitHub releases unless a validated local mirror is supplied, and all exact versions follow SemVer 2.0 numeric-identifier rules.
+- Defaults select SpecSync 6.0.0. Any other exact SemVer version downloads from GitHub releases unless a validated local mirror is supplied, and all exact versions follow SemVer 2.0 numeric-identifier rules.
 - A mirror override accepts only an authority-free local `file://` URL resolving to a directory strictly beneath `RUNNER_TEMP` on Windows, Linux, and macOS.
 - Canonical percent-encoding for safe path characters is accepted, while malformed URLs, traversal, encoded separators, query, fragment, remote authority, and non-local schemes fail before lifecycle execution.
 - Every entry under the resolved mirror is non-symlinked and resolves beneath `RUNNER_TEMP` before lifecycle execution, then the same checks run again after lifecycle verification and immediately before contract consumption.
@@ -90,4 +90,23 @@ Acceptance Criteria
 - SpecSync is installed after policy resolution and Fledge, and before the lifecycle command.
 - Lifecycle PATH prefers the Trust-pinned binary over any SpecSync already on the runner.
 - A different SpecSync on PATH is reported and is not used for lifecycle.
+
+### REQ-trust-action-012
+
+Nested Augur and Attest actions SHALL download Linux and macOS prebuilts from their own GitHub releases, not from CorvidLabs/trust.
+
+Acceptance Criteria
+
+- Augur is pinned at a SHA that hardcodes `RELEASE_REPO: CorvidLabs/augur`.
+- Attest is pinned at a SHA that hardcodes `RELEASE_REPO: CorvidLabs/attest`.
+- Both still run binary version 1.0.0.
+
+### REQ-trust-action-013
+
+Action policy resolution SHALL allow the exact equivalent legacy Attest schema repair before executing all existing gate layers.
+
+Acceptance Criteria
+
+- The exact approved conversion reaches lifecycle, contract, risk and provenance checks without changing their configuration.
+- Every other changed provenance policy remains blocked before layer execution.
 

@@ -36,7 +36,7 @@ automatically as `fledge trust`. To install the plugin without Homebrew, pin the
 immutable release tag:
 
 ```bash
-fledge plugins install CorvidLabs/trust@v1.2.0-rc.4
+fledge plugins install CorvidLabs/trust@v1.2.2"
 ```
 
 Trust verification also requires the independently distributed `specsync`,
@@ -90,6 +90,17 @@ with the protected base branch; the Action confirms the event base against the
 live remote branch tip. Post-merge CI can then attest each landed commit before
 the next change merges.
 
+One exact legacy Attest schema repair is allowed through normal pull-request
+review. The protected base must contain only
+`{"require":{"attestation":true,"reviewer":true,"testsPassed":true}}`, and the
+proposal must contain only `requireAttestation: true`, `requireTestsPassed: true`
+and `allowedReviewers: ["agent:", "human:"]`. JSON key order and whitespace may
+vary. Duplicate or unknown keys, missing rules, other types, weakened values,
+role changes and reverse translations remain rejected. This exception preserves
+the legacy requirements; it does not skip any verification layer or allow other
+policy edits. Consumers must pin the reviewed Trust action commit before using
+the repair.
+
 ## GitHub Actions
 
 The composite Action reads the same `.trust.toml` and resolves pull request,
@@ -112,7 +123,7 @@ ordering or versions.
 
 ### SpecSync self-hosting input
 
-Normal consumers omit `specsync-version` and `specsync-download-base-url`; Trust uses SpecSync 6.0.0-rc.12. Any other exact GitHub-released SpecSync version may be set on `specsync-version` without a mirror. Trust installs that binary before lifecycle verification so runner PATH cannot pick a different SpecSync. A governed SpecSync release-validation workflow may instead set an authority-free `file://` mirror that resolves beneath `runner.temp`. The mirror must contain the platform archive and adjacent SHA-256 file expected by the pinned SpecSync action. Trust rejects remote schemes, file authorities, traversal, encoded paths, missing directories, and symlink escapes before lifecycle execution.
+Normal consumers omit `specsync-version` and `specsync-download-base-url`; Trust uses SpecSync 6.0.0. Any other exact GitHub-released SpecSync version may be set on `specsync-version` without a mirror. Trust installs that binary before lifecycle verification so runner PATH cannot pick a different SpecSync. A governed SpecSync release-validation workflow may instead set an authority-free `file://` mirror that resolves beneath `runner.temp`. The mirror must contain the platform archive and adjacent SHA-256 file expected by the pinned SpecSync action. Trust rejects remote schemes, file authorities, traversal, encoded paths, missing directories, and symlink escapes before lifecycle execution.
 
 ## Commands
 

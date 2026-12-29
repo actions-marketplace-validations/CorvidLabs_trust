@@ -1,6 +1,6 @@
 ---
 module: trust-action
-version: 14
+version: 18
 status: stable
 files:
   - action.yml
@@ -34,7 +34,7 @@ Augur risk, progressive Attest provenance, and optional Atlas publication.
 | `inputs.range` | Optional explicit comparison range. |
 | `inputs.profile` | Optional stricter profile override. |
 | `inputs.augur-threshold` | Optional stricter risk threshold. |
-| `inputs.specsync-version` | Exact SpecSync version, defaulting to 6.0.0-rc.12. |
+| `inputs.specsync-version` | Exact SpecSync version, defaulting to 6.0.0. |
 | `inputs.specsync-download-base-url` | Optional authority-free runner-local mirror URL for governed self-hosting. |
 | `outputs.status` | Overall passed, degraded, or failed status. |
 | `outputs.range` | Canonical comparison range. |
@@ -64,6 +64,7 @@ Augur risk, progressive Attest provenance, and optional Atlas publication.
 5. Generated workflows keep Pages write permissions outside the Trust job.
 6. SpecSync artifact overrides are local, checksummed, confined beneath `RUNNER_TEMP`, and resolved before lifecycle execution.
 7. Lifecycle uses the same resolved SpecSync binary the contract step will use; runner PATH cannot select another SpecSync.
+8. Nested Augur and Attest actions download `*-linux-x86_64` and macOS prebuilts from their own repos, never from CorvidLabs/trust.
 
 ## Behavioral Examples
 
@@ -72,6 +73,11 @@ Given a standard policy and a pull request range
 When the Trust action runs
 Then lifecycle, contract, and risk must pass
 And missing provenance may report degraded rather than failed
+
+Given the exact legacy Attest policy requiring attestation, reviewer and passing tests
+When a pull request translates it to required attestations, passing tests and agent:/human: reviewers
+Then policy resolution permits that equivalent translation
+And still rejects weakened, ambiguous or unrelated policy changes
 ```
 
 ## Error Cases
@@ -85,7 +91,7 @@ And missing provenance may report degraded rather than failed
 ## Dependencies
 
 - Fledge 1.7.0
-- SpecSync 6.0.0-rc.12
+- SpecSync 6.0.0
 - Augur 1.0.0
 - Attest 1.0.0
 
@@ -107,3 +113,8 @@ And missing provenance may report degraded rather than failed
 | 2026-09-01 | pin-specsync-6-0-0-rc-11-as-the-trust-1-2-0-rc-3-contract-toolchain: Pin SpecSync 6.0.0-rc.11 as the Trust 1.2.0-rc.3 contract toolchain |
 | 2026-09-02 | pin-specsync-6-0-0-rc-12-as-the-trust-1-2-0-rc-4-contract-toolchain: Pin SpecSync 6.0.0-rc.12 as the Trust 1.2.0-rc.4 contract toolchain |
 | 2026-09-02 | pin-specsync-6-0-0-rc-12-as-the-trust-1-2-0-rc-4-contract-toolchain: Pin SpecSync 6.0.0-rc.12 as the Trust 1.2.0-rc.4 contract toolchain |
+| 2026-09-09 | pin-specsync-6-0-0-as-the-trust-1-2-0-contract-toolchain: Pin SpecSync 6.0.0 as the Trust 1.2.0 contract toolchain |
+| 2026-09-20 | Pin Attest nested-prebuilt tip so Trust 1.2.1 uses attest-linux-x86_64 |
+| 2026-09-20 | Pin merged Attest #51 SHA 2182cae (squash) for the nested Linux prebuilt download |
+| 2026-09-20 | Pin Augur b04e839 so a failed macOS/Linux prebuilt download reports the gh error instead of "no prebuilt for Darwin/arm64" |
+| 2026-10-15 | allow-only-the-exact-legacy-attest-policy-to-migrate-to-its-equivalent-supported-schema-without-weakening-provenance: Allow only the exact legacy Attest policy to migrate to its equivalent supported schema without weakening provenance protection |
